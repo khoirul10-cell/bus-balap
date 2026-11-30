@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <rect width="512" height="512" rx="96" fill="#09090B" />
+  <rect x="16" y="16" width="480" height="480" rx="84" stroke="#222226" stroke-width="6" />
+  <!-- Sleek ESP32-CAM Coach Front View -->
+  <rect x="116" y="96" width="280" height="292" rx="44" fill="#18181C" stroke="#FAFAFA" stroke-width="18" />
+  <!-- Panoramic Split Windshield -->
+  <rect x="148" y="138" width="216" height="104" rx="18" fill="#09090B" stroke="#A1A1AA" stroke-width="8" />
+  <line x1="148" y1="194" x2="364" y2="194" stroke="#323238" stroke-width="8" />
+  <!-- Roof ESP32-CAM Sensor Pod -->
+  <rect x="210" y="68" width="92" height="42" rx="12" fill="#27272A" stroke="#FAFAFA" stroke-width="10" />
+  <circle cx="256" cy="89" r="10" fill="#10B981" />
+  <!-- Side Mirrors -->
+  <rect x="82" y="164" width="26" height="68" rx="10" fill="#FAFAFA" />
+  <rect x="404" y="164" width="26" height="68" rx="10" fill="#FAFAFA" />
+  <!-- LED Grille -->
+  <rect x="196" y="294" width="120" height="32" rx="8" fill="#27272A" />
+  <line x1="208" y1="310" x2="304" y2="310" stroke="#71717A" stroke-width="6" stroke-linecap="round" />
+  <!-- Amber Headlights -->
+  <rect x="144" y="294" width="36" height="30" rx="8" fill="#F59E0B" />
+  <rect x="332" y="294" width="36" height="30" rx="8" fill="#F59E0B" />
+  <!-- Wheels -->
+  <rect x="140" y="388" width="44" height="40" rx="10" fill="#FAFAFA" />
+  <rect x="328" y="388" width="44" height="40" rx="10" fill="#FAFAFA" />
+</svg>

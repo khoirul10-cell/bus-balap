@@ -1,0 +1,1048 @@
+## 1. Draft Final Web Dashboard (`~/Documents/PlatformIO/kontrol.html`)
+
+Kode di bawah ini menggabungkan desain kokpit **BusCam Rover** dengan seluruh kebutuhan teknis ESP32-CAM Anda (stream MJPEG Port 80, WebSocket Port 81 dengan perintah `F, B, L, R, S`, pengaman *auto-stop* saat tombol dilepas, serta panel pengaturan URL langsung di halaman web agar Anda tidak perlu mengedit kode HTML setiap kali link Cloudflare Tunnel berubah).
+
+Timpa seluruh isi file **`~/Documents/PlatformIO/kontrol.html`** dengan kode berikut lalu tekan **`Ctrl + S`**:
+
+```html
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>BusCam Rover — Kontrol Miniatur Bus ESP32-CAM</title>
+  <style>
+    :root {
+      --bg-main: #0b0f17;
+      --bg-panel: #131a26;
+      --bg-input: #0d131d;
+      --border: #233044;
+      --accent: #00e676;
+      --accent-dim: rgba(0, 230, 118, 0.14);
+      --blue: #2979ff;
+      --blue-active: #1565c0;
+      --danger: #ff5252;
+      --warn: #ffab00;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body {
+      background-color: var(--bg-main);
+      color: var(--text-main);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 14px;
+      gap: 14px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 760px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* Header & Status Bar */
+    .header {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-badge {
+      background: var(--accent-dim);
+      color: var(--accent);
+      border: 1px solid var(--accent);
+      font-weight: 800;
+      font-size: 0.75rem;
+      padding: 3px 8px;
+      border-radius: 6px;
+      letter-spacing: 0.8px;
+    }
+
+    .brand h1 {
+      font-size: 1.05rem;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+    }
+
+    .status-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .status-pill {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--danger);
+      box-shadow: 0 0 8px var(--danger);
+    }
+
+    .status-pill.online .dot {
+      background: var(--accent);
+      box-shadow: 0 0 8px var(--accent);
+    }
+
+    .btn-settings-toggle {
+      background: var(--bg-input);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+      padding: 6px 11px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-settings-toggle:hover {
+      border-color: var(--accent);
+    }
+
+    /* Panel Pengaturan Koneksi */
+    .settings-panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .settings-panel.open {
+      display: flex;
+    }
+
+    .mode-switch {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .mode-btn {
+      background: var(--bg-input);
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+      padding: 8px;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+
+    .mode-btn.active {
+      background: var(--accent-dim);
+      color: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .field-group label {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .field-group input {
+      background: var(--bg-input);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 11px;
+      font-size: 0.85rem;
+      font-family: monospace;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .field-group input:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .btn-save {
+      background: var(--accent);
+      color: #06110a;
+      border: none;
+      border-radius: 8px;
+      padding: 10px;
+      font-weight: 700;
+      font-size: 0.88rem;
+      cursor: pointer;
+    }
+
+    /* Viewport Kamera */
+    .viewport-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .video-frame {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #070a0f;
+      border: 2px solid var(--accent);
+      border-radius: 8px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .video-frame img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      color: var(--text-muted);
+      font-size: 0.9rem;
+    }
+
+    .hud-overlay {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      justify-content: space-between;
+      pointer-events: none;
+      font-size: 0.75rem;
+      font-family: monospace;
+    }
+
+    .hud-tag {
+      background: rgba(11, 15, 23, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      padding: 4px 8px;
+      border-radius: 6px;
+    }
+
+    .video-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    .btn-mini {
+      background: var(--bg-input);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+      padding: 5px 10px;
+      border-radius: 6px;
+      font-size: 0.78rem;
+      cursor: pointer;
+    }
+
+    .btn-mini:hover {
+      border-color: var(--accent);
+    }
+
+    /* Panel Kontrol Mengemudi */
+    .control-deck {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .dpad {
+      display: grid;
+      grid-template-columns: repeat(3, 74px);
+      grid-template-rows: repeat(2, 74px);
+      gap: 10px;
+    }
+
+    .ctrl-btn {
+      background: var(--blue);
+      color: #ffffff;
+      border: none;
+      border-radius: 14px;
+      font-size: 1.25rem;
+      font-weight: 800;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      cursor: pointer;
+      touch-action: none;
+      box-shadow: 0 4px 0 #0d47a1;
+      transition: transform 0.06s, background-color 0.08s;
+    }
+
+    .ctrl-btn span {
+      font-size: 0.68rem;
+      font-weight: 600;
+      opacity: 0.85;
+      letter-spacing: 0.5px;
+    }
+
+    .ctrl-btn:active,
+    .ctrl-btn.active {
+      background: var(--blue-active);
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #0d47a1;
+    }
+
+    .btn-stop {
+      background: #2b181d;
+      color: var(--danger);
+      border: 1px solid var(--danger);
+      box-shadow: 0 4px 0 #5c1922;
+      font-size: 0.9rem;
+    }
+
+    .btn-stop:active,
+    .btn-stop.active {
+      background: var(--danger);
+      color: #ffffff;
+      box-shadow: 0 1px 0 #5c1922;
+    }
+
+    .pos-up    { grid-column: 2; grid-row: 1; }
+    .pos-left  { grid-column: 1; grid-row: 2; }
+    .pos-down  { grid-column: 2; grid-row: 2; }
+    .pos-right { grid-column: 3; grid-row: 2; }
+    .pos-stop  { grid-column: 3; grid-row: 1; }
+
+    .hint {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <!-- Header -->
+    <div class="header">
+      <div class="brand">
+        <span class="brand-badge">BUSCAM 4WD</span>
+        <h1>Kontrol Miniatur Bus ESP32-CAM</h1>
+      </div>
+      <div class="status-group">
+        <div class="status-pill" id="wsPill">
+          <span class="dot"></span>
+          <span id="wsText">Menghubungkan...</span>
+        </div>
+        <button class="btn-settings-toggle" id="toggleSettings">⚙ Koneksi</button>
+      </div>
+    </div>
+
+    <!-- Panel Pengaturan URL (Tersimpan otomatis di browser) -->
+    <div class="settings-panel" id="settingsPanel">
+      <div class="mode-switch">
+        <button class="mode-btn" id="modeTunnelBtn" type="button">🌐 Mode Internet (Tunnel)</button>
+        <button class="mode-btn" id="modeLocalBtn" type="button">📶 Mode Hotspot (Lokal)</button>
+      </div>
+
+      <div id="tunnelFields">
+        <div class="field-group" style="margin-bottom: 10px;">
+          <label>TUNNEL_VIDEO (Port 80 — awalan https://)</label>
+          <input type="text" id="inputTunnelVideo" placeholder="https://xxxx.trycloudflare.com">
+        </div>
+        <div class="field-group">
+          <label>TUNNEL_WS (Port 81 — awalan wss://)</label>
+          <input type="text" id="inputTunnelWs" placeholder="wss://yyyy.trycloudflare.com">
+        </div>
+      </div>
+
+      <div id="localFields" style="display: none;">
+        <div class="field-group">
+          <label>IP Lokal ESP32-CAM di Hotspot</label>
+          <input type="text" id="inputLocalIp" placeholder="192.168.221.206">
+        </div>
+      </div>
+
+      <button class="btn-save" id="saveSettingsBtn" type="button">Simpan & Sambungkan Ulang</button>
+    </div>
+
+    <!-- Layar Kamera -->
+    <div class="viewport-card">
+      <div class="video-frame" id="videoFrame">
+        <div class="hud-overlay">
+          <span class="hud-tag" id="hudMode">MODE: TUNNEL</span>
+          <span class="hud-tag" id="hudCmd">MOTOR: STANDBY (S)</span>
+        </div>
+        <img id="videoStream" src="" alt="Menunggu aliran kamera ESP32-CAM...">
+      </div>
+      <div class="video-toolbar">
+        <span id="activeEndpointText">Endpoint: -</span>
+        <div style="display: flex; gap: 6px;">
+          <button class="btn-mini" id="reloadCamBtn" type="button">↻ Muat Ulang Kamera</button>
+          <button class="btn-mini" id="fullscreenBtn" type="button">⛶ Layar Penuh</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tombol Kontrol -->
+    <div class="control-deck">
+      <div class="dpad">
+        <button class="ctrl-btn pos-up" id="btn-w" data-cmd="F" data-label="MAJU (F)">W<span>MAJU</span></button>
+        <button class="ctrl-btn btn-stop pos-stop" id="btn-stop" data-cmd="S" data-label="STOP (S)">STOP<span>REM</span></button>
+        <button class="ctrl-btn pos-left" id="btn-a" data-cmd="L" data-label="KIRI (L)">A<span>KIRI</span></button>
+        <button class="ctrl-btn pos-down" id="btn-s" data-cmd="B" data-label="MUNDUR (B)">S<span>MUNDUR</span></button>
+        <button class="ctrl-btn pos-right" id="btn-d" data-cmd="R" data-label="KANAN (R)">D<span>KANAN</span></button>
+      </div>
+      <p class="hint">Tahan tombol <b>W, A, S, D</b> / <b>Panah</b> di keyboard atau tekan D-Pad di layar. Lepas tombol untuk berhenti otomatis.</p>
+    </div>
+  </div>
+
+  <script>
+    // ================= NILAI DEFAULT (BISA DIUBAH LEWAT TOMBOL ⚙ KONEKSI) =================
+    const DEFAULT_TUNNEL_VIDEO = "https://contractor-certified-keeping-gamecube.trycloudflare.com";
+    const DEFAULT_TUNNEL_WS    = "wss://connecting-dependence-toddler-asks.trycloudflare.com";
+    const DEFAULT_LOCAL_IP     = "192.168.221.206";
+    // ======================================================================================
+
+    const isHostedOnTunnel = window.location.protocol === "https:" || window.location.hostname.includes("trycloudflare.com");
+
+    let config = {
+      mode: localStorage.getItem("buscam_mode") || (isHostedOnTunnel ? "tunnel" : "local"),
+      tunnelVideo: localStorage.getItem("buscam_tunnel_video") || DEFAULT_TUNNEL_VIDEO,
+      tunnelWs: localStorage.getItem("buscam_tunnel_ws") || DEFAULT_TUNNEL_WS,
+      localIp: localStorage.getItem("buscam_local_ip") || DEFAULT_LOCAL_IP
+    };
+
+    const wsPill = document.getElementById("wsPill");
+    const wsText = document.getElementById("wsText");
+    const hudMode = document.getElementById("hudMode");
+    const hudCmd = document.getElementById("hudCmd");
+    const videoEl = document.getElementById("videoStream");
+    const activeEndpointText = document.getElementById("activeEndpointText");
+    const settingsPanel = document.getElementById("settingsPanel");
+
+    const modeTunnelBtn = document.getElementById("modeTunnelBtn");
+    const modeLocalBtn = document.getElementById("modeLocalBtn");
+    const tunnelFields = document.getElementById("tunnelFields");
+    const localFields = document.getElementById("localFields");
+    const inputTunnelVideo = document.getElementById("inputTunnelVideo");
+    const inputTunnelWs = document.getElementById("inputTunnelWs");
+    const inputLocalIp = document.getElementById("inputLocalIp");
+
+    let socket = null;
+    let reconnectTimer = null;
+    let activeKey = null;
+
+    function normalizeUrls() {
+      if (config.mode === "tunnel") {
+        let vidBase = config.tunnelVideo.trim().replace(/\/+$/, "").replace(/\/stream$/, "");
+        if (vidBase.startsWith("http://")) vidBase = vidBase.replace("http://", "https://");
+
+        let wsBase = config.tunnelWs.trim().replace(/\/+$/, "");
+        if (wsBase.startsWith("https://")) wsBase = wsBase.replace("https://", "wss://");
+        if (wsBase.startsWith("http://"))  wsBase = wsBase.replace("http://", "ws://");
+
+        return {
+          streamUrl: `${vidBase}/stream`,
+          wsUrl: wsBase,
+          label: "TUNNEL INTERNET"
+        };
+      } else {
+        const ip = config.localIp.trim().replace(/^https?:\/\//, "").replace(/\/+$/, "");
+        return {
+          streamUrl: `http://${ip}/stream`,
+          wsUrl: `ws://${ip}:81`,
+          label: `LOKAL (${ip})`
+        };
+      }
+    }
+
+    function syncSettingsUI() {
+      inputTunnelVideo.value = config.tunnelVideo;
+      inputTunnelWs.value = config.tunnelWs;
+      inputLocalIp.value = config.localIp;
+
+      if (config.mode === "tunnel") {
+        modeTunnelBtn.classList.add("active");
+        modeLocalBtn.classList.remove("active");
+        tunnelFields.style.display = "block";
+        localFields.style.display = "none";
+      } else {
+        modeLocalBtn.classList.add("active");
+        modeTunnelBtn.classList.remove("active");
+        localFields.style.display = "block";
+        tunnelFields.style.display = "none";
+      }
+    }
+
+    function startStream(forceBust = false) {
+      const { streamUrl, label } = normalizeUrls();
+      hudMode.textContent = `MODE: ${label}`;
+      activeEndpointText.textContent = `Stream: ${streamUrl}`;
+      videoEl.src = "";
+      setTimeout(() => {
+        videoEl.src = forceBust ? `${streamUrl}?t=${Date.now()}` : streamUrl;
+      }, 100);
+    }
+
+    videoEl.onerror = () => {
+      setTimeout(() => {
+        const { streamUrl } = normalizeUrls();
+        videoEl.src = `${streamUrl}?t=${Date.now()}`;
+      }, 2500);
+    };
+
+    function connectWebSocket() {
+      clearTimeout(reconnectTimer);
+      if (socket) {
+        socket.onclose = null;
+        socket.close();
+      }
+
+      const { wsUrl } = normalizeUrls();
+      wsPill.classList.remove("online");
+      wsText.textContent = "Menghubungkan...";
+
+      try {
+        socket = new WebSocket(wsUrl);
+      } catch (e) {
+        wsText.textContent = "URL WS Tidak Valid";
+        return;
+      }
+
+      socket.onopen = () => {
+        wsPill.classList.add("online");
+        wsText.textContent = "Terhubung";
+        sendCommand("S", "STANDBY (S)");
+      };
+
+      socket.onclose = () => {
+        wsPill.classList.remove("online");
+        wsText.textContent = "Terputus (Coba lagi...)";
+        reconnectTimer = setTimeout(connectWebSocket, 2000);
+      };
+
+      socket.onerror = () => {
+        socket.close();
+      };
+    }
+
+    function sendCommand(cmd, labelText) {
+      hudCmd.textContent = `MOTOR: ${labelText || cmd}`;
+      if (socket && socket.readyState === WebSocket.OPEN) {
+        socket.send(cmd);
+      }
+    }
+
+    // Event Pengaturan UI
+    document.getElementById("toggleSettings").addEventListener("click", () => {
+      syncSettingsUI();
+      settingsPanel.classList.toggle("open");
+    });
+
+    modeTunnelBtn.addEventListener("click", () => {
+      config.mode = "tunnel";
+      syncSettingsUI();
+    });
+
+    modeLocalBtn.addEventListener("click", () => {
+      config.mode = "local";
+      syncSettingsUI();
+    });
+
+    document.getElementById("saveSettingsBtn").addEventListener("click", () => {
+      config.tunnelVideo = inputTunnelVideo.value.trim() || DEFAULT_TUNNEL_VIDEO;
+      config.tunnelWs = inputTunnelWs.value.trim() || DEFAULT_TUNNEL_WS;
+      config.localIp = inputLocalIp.value.trim() || DEFAULT_LOCAL_IP;
+
+      localStorage.setItem("buscam_mode", config.mode);
+      localStorage.setItem("buscam_tunnel_video", config.tunnelVideo);
+      localStorage.setItem("buscam_tunnel_ws", config.tunnelWs);
+      localStorage.setItem("buscam_local_ip", config.localIp);
+
+      settingsPanel.classList.remove("open");
+      startStream(true);
+      connectWebSocket();
+    });
+
+    document.getElementById("reloadCamBtn").addEventListener("click", () => startStream(true));
+
+    document.getElementById("fullscreenBtn").addEventListener("click", () => {
+      const frame = document.getElementById("videoFrame");
+      if (!document.fullscreenElement) {
+        frame.requestFullscreen().catch(() => {});
+      } else {
+        document.exitFullscreen().catch(() => {});
+      }
+    });
+
+    // Event D-Pad Sentuh & Mouse
+    document.querySelectorAll(".ctrl-btn").forEach((btn) => {
+      const cmd = btn.dataset.cmd;
+      const label = btn.dataset.label;
+
+      const onPress = (e) => {
+        e.preventDefault();
+        btn.classList.add("active");
+        sendCommand(cmd, label);
+      };
+
+      const onRelease = (e) => {
+        e.preventDefault();
+        btn.classList.remove("active");
+        if (cmd !== "S") {
+          sendCommand("S", "STANDBY (S)");
+        }
+      };
+
+      btn.addEventListener("mousedown", onPress);
+      btn.addEventListener("mouseup", onRelease);
+      btn.addEventListener("mouseleave", onRelease);
+      btn.addEventListener("touchstart", onPress, { passive: false });
+      btn.addEventListener("touchend", onRelease, { passive: false });
+      btn.addEventListener("touchcancel", onRelease, { passive: false });
+    });
+
+    // Event Keyboard (W, A, S, D & Panah)
+    const keyMap = {
+      w: { cmd: "F", label: "MAJU (F)",   el: document.getElementById("btn-w") },
+      arrowup: { cmd: "F", label: "MAJU (F)", el: document.getElementById("btn-w") },
+      s: { cmd: "B", label: "MUNDUR (B)", el: document.getElementById("btn-s") },
+      arrowdown: { cmd: "B", label: "MUNDUR (B)", el: document.getElementById("btn-s") },
+      a: { cmd: "L", label: "KIRI (L)",   el: document.getElementById("btn-a") },
+      arrowleft: { cmd: "L", label: "KIRI (L)", el: document.getElementById("btn-a") },
+      d: { cmd: "R", label: "KANAN (R)",  el: document.getElementById("btn-d") },
+      arrowright: { cmd: "R", label: "KANAN (R)", el: document.getElementById("btn-d") }
+    };
+
+    document.addEventListener("keydown", (e) => {
+      if (document.activeElement.tagName === "INPUT") return;
+      const key = e.key.toLowerCase();
+      if (keyMap[key] && activeKey !== key) {
+        activeKey = key;
+        keyMap[key].el.classList.add("active");
+        sendCommand(keyMap[key].cmd, keyMap[key].label);
+      }
+    });
+
+    document.addEventListener("keyup", (e) => {
+      const key = e.key.toLowerCase();
+      if (keyMap[key] && activeKey === key) {
+        activeKey = null;
+        keyMap[key].el.classList.remove("active");
+        sendCommand("S", "STANDBY (S)");
+      }
+    });
+
+    // Pengaman otomatis berhenti jika tab/aplikasi berpindah fokus
+    window.addEventListener("blur", () => {
+      activeKey = null;
+      document.querySelectorAll(".ctrl-btn").forEach(b => b.classList.remove("active"));
+      sendCommand("S", "STANDBY (S)");
+    });
+
+    // Jalankan saat halaman dibuka
+    syncSettingsUI();
+    startStream(false);
+    connectWebSocket();
+  </script>
+</body>
+</html>
+
+```
+
+---
+
+## 2. Draft Final Firmware Anti-Lag (`src/main.cpp`)
+
+Gunakan kode lengkap ini pada **`src/main.cpp`** agar pengiriman video lewat jaringan HP tidak mengalami penumpukan antrean (*buffer bloat*) dengan resolusi `FRAMESIZE_HQVGA`, kompresi `jpeg_quality = 26`, dan pembatasan ~15 FPS (`delay(65)`):
+
+```cpp
+#include <Arduino.h>
+#include <WiFi.h>
+#include <WiFiMulti.h>
+#include <WebSocketsServer.h>
+#include "esp_camera.h"
+#include "esp_http_server.h"
+#include <WiFiClientSecure.h>
+#include <UniversalTelegramBot.h>
+#include "soc/soc.h"
+#include "soc/rtc_cntl_reg.h"
+
+// Matikan Telegram agar handshake SSL tidak menahan laju video
+#define AKTIFKAN_TELEGRAM false
+
+// ================= PENGATURAN KREDENSIAL =================
+WiFiMulti wifiMulti;
+String BOT_TOKEN = "8205725743:AAFfNebQ6J2YtvEFhsvAo_pp13iAlUcTkoA";
+String CHAT_ID   = "1620129601";
+
+// ================= PENGATURAN PIN KAMERA (AI-THINKER) =================
+#define PWDN_GPIO_NUM     32
+#define RESET_GPIO_NUM    -1
+#define XCLK_GPIO_NUM      0
+#define SIOD_GPIO_NUM     26
+#define SIOC_GPIO_NUM     27
+#define Y9_GPIO_NUM       35
+#define Y8_GPIO_NUM       34
+#define Y7_GPIO_NUM       39
+#define Y6_GPIO_NUM       36
+#define Y5_GPIO_NUM       21
+#define Y4_GPIO_NUM       19
+#define Y3_GPIO_NUM       18
+#define Y2_GPIO_NUM        5
+#define VSYNC_GPIO_NUM    25
+#define HREF_GPIO_NUM     23
+#define PCLK_GPIO_NUM     22
+
+// ================= OBJEK SERVER & KLIEN =================
+WebSocketsServer webSocket = WebSocketsServer(81);
+httpd_handle_t stream_httpd = NULL;
+WiFiClientSecure clientTCP;
+UniversalTelegramBot bot(BOT_TOKEN, clientTCP);
+
+unsigned long waktuTerakhirCekTelegram = 0;
+const unsigned long intervalCekTelegram = 10000;
+
+// ================= PENGATURAN MOTOR L298N =================
+const int IN1 = 14;
+const int IN2 = 15;
+const int IN3 = 13;
+const int IN4 = 12;
+
+void jalankanMotor(String perintah) {
+  perintah.trim();
+  if (perintah == "F") {
+    digitalWrite(IN1, HIGH); digitalWrite(IN2, LOW);
+    digitalWrite(IN3, HIGH); digitalWrite(IN4, LOW);
+  } else if (perintah == "B") {
+    digitalWrite(IN1, LOW);  digitalWrite(IN2, HIGH);
+    digitalWrite(IN3, LOW);  digitalWrite(IN4, HIGH);
+  } else if (perintah == "R") {
+    digitalWrite(IN1, HIGH); digitalWrite(IN2, LOW);
+    digitalWrite(IN3, LOW);  digitalWrite(IN4, HIGH);
+  } else if (perintah == "L") {
+    digitalWrite(IN1, LOW);  digitalWrite(IN2, HIGH);
+    digitalWrite(IN3, HIGH); digitalWrite(IN4, LOW);
+  } else if (perintah == "S") {
+    digitalWrite(IN1, LOW);  digitalWrite(IN2, LOW);
+    digitalWrite(IN3, LOW);  digitalWrite(IN4, LOW);
+  }
+}
+
+void eventWebSocket(uint8_t num, WStype_t type, uint8_t * payload, size_t length) {
+  if (type == WStype_TEXT) {
+    jalankanMotor((char*)payload);
+  }
+}
+
+// ================= FUNGSI VIDEO STREAMING (HTTP PORT 80) =================
+#define PART_BOUNDARY "123456789000000000000987654321"
+static const char* _STREAM_CONTENT_TYPE = "multipart/x-mixed-replace;boundary=" PART_BOUNDARY;
+static const char* _STREAM_BOUNDARY = "\r\n--" PART_BOUNDARY "\r\n";
+static const char* _STREAM_PART = "Content-Type: image/jpeg\r\nContent-Length: %u\r\n\r\n";
+
+esp_err_t stream_handler(httpd_req_t *req) {
+  camera_fb_t * fb = NULL;
+  esp_err_t res = ESP_OK;
+  size_t _jpg_buf_len = 0;
+  uint8_t * _jpg_buf = NULL;
+  char part_buf[64];
+  int gagalAmbilFrame = 0;
+
+  res = httpd_resp_set_type(req, _STREAM_CONTENT_TYPE);
+  if (res != ESP_OK) return res;
+
+  httpd_resp_set_hdr(req, "Access-Control-Allow-Origin", "*");
+  httpd_resp_set_hdr(req, "Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
+
+  while (true) {
+    fb = esp_camera_fb_get();
+    if (!fb) {
+      gagalAmbilFrame++;
+      if (gagalAmbilFrame > 5) {
+        res = ESP_FAIL;
+        break;
+      }
+      delay(5);
+      continue;
+    }
+    gagalAmbilFrame = 0;
+    _jpg_buf_len = fb->len;
+    _jpg_buf = fb->buf;
+
+    if (res == ESP_OK) {
+      size_t hlen = snprintf(part_buf, 64, _STREAM_PART, _jpg_buf_len);
+      res = httpd_resp_send_chunk(req, part_buf, hlen);
+    }
+    if (res == ESP_OK) {
+      res = httpd_resp_send_chunk(req, (const char *)_jpg_buf, _jpg_buf_len);
+    }
+    if (res == ESP_OK) {
+      res = httpd_resp_send_chunk(req, _STREAM_BOUNDARY, strlen(_STREAM_BOUNDARY));
+    }
+
+    esp_camera_fb_return(fb);
+    fb = NULL;
+    _jpg_buf = NULL;
+
+    if (res != ESP_OK) {
+      break;
+    }
+
+    // Batasi ke ~15 FPS agar jaringan seluler tidak mengalami penumpukan paket (buffer bloat)
+    delay(65);
+  }
+  return res;
+}
+
+void startCameraServer() {
+  httpd_config_t config = HTTPD_DEFAULT_CONFIG();
+  config.server_port = 80;
+  config.send_wait_timeout = 10;
+  config.recv_wait_timeout = 10;
+
+  httpd_uri_t index_uri = {
+    .uri      = "/stream",
+    .method   = HTTP_GET,
+    .handler  = stream_handler,
+    .user_ctx = NULL
+  };
+
+  if (httpd_start(&stream_httpd, &config) == ESP_OK) {
+    httpd_register_uri_handler(stream_httpd, &index_uri);
+  }
+}
+
+// ================= FUNGSI TELEGRAM =================
+void kirimFotoTelegram() {
+  camera_fb_t * fb = esp_camera_fb_get();
+  if (!fb) return;
+
+  WiFiClientSecure clientPhoto;
+  clientPhoto.setInsecure();
+
+  if (clientPhoto.connect("api.telegram.org", 443)) {
+    String head = "--RandomBoundary\r\nContent-Disposition: form-data; name=\"chat_id\"; \r\n\r\n"
+                  + CHAT_ID + "\r\n--RandomBoundary\r\nContent-Disposition: form-data; name=\"photo\"; filename=\"esp32cam.jpg\"\r\nContent-Type: image/jpeg\r\n\r\n";
+    String tail = "\r\n--RandomBoundary--\r\n";
+    uint32_t totalLen = fb->len + head.length() + tail.length();
+
+    clientPhoto.println("POST /bot" + BOT_TOKEN + "/sendPhoto HTTP/1.1");
+    clientPhoto.println("Host: api.telegram.org");
+    clientPhoto.println("Content-Length: " + String(totalLen));
+    clientPhoto.println("Content-Type: multipart/form-data; boundary=RandomBoundary");
+    clientPhoto.println();
+    clientPhoto.print(head);
+
+    uint8_t *fbBuf = fb->buf;
+    size_t fbLen = fb->len;
+    for (size_t n = 0; n < fbLen; n += 1024) {
+      if (n + 1024 < fbLen) {
+        clientPhoto.write(fbBuf, 1024);
+        fbBuf += 1024;
+      } else if (fbLen % 1024 > 0) {
+        size_t remainder = fbLen % 1024;
+        clientPhoto.write(fbBuf, remainder);
+      }
+    }
+    clientPhoto.print(tail);
+
+    long waktuMulai = millis();
+    while (clientPhoto.connected() && !clientPhoto.available()) {
+      if (millis() - waktuMulai > 10000) break;
+      delay(10);
+    }
+    while (clientPhoto.available()) clientPhoto.read();
+    clientPhoto.stop();
+  }
+  esp_camera_fb_return(fb);
+}
+
+void cekPesanTelegramMasuk() {
+  int jumlahPesanBaru = bot.getUpdates(bot.last_message_received + 1);
+  while (jumlahPesanBaru) {
+    for (int i = 0; i < jumlahPesanBaru; i++) {
+      String id_pengirim = bot.messages[i].chat_id;
+      String pesanMasuk = bot.messages[i].text;
+      if (pesanMasuk == "/foto") {
+        bot.sendMessage(id_pengirim, "Memproses gambar...", "");
+        kirimFotoTelegram();
+      }
+    }
+    jumlahPesanBaru = bot.getUpdates(bot.last_message_received + 1);
+  }
+}
+
+// ================= SETUP UTAMA =================
+void setup() {
+  WRITE_PERI_REG(RTC_CNTL_BROWN_OUT_REG, 0);
+  Serial.begin(115200);
+
+  pinMode(IN1, OUTPUT);
+  pinMode(IN2, OUTPUT);
+  pinMode(IN3, OUTPUT);
+  pinMode(IN4, OUTPUT);
+  jalankanMotor("S");
+
+  camera_config_t config;
+  config.ledc_channel = LEDC_CHANNEL_0;
+  config.ledc_timer   = LEDC_TIMER_0;
+  config.pin_d0       = Y2_GPIO_NUM;
+  config.pin_d1       = Y3_GPIO_NUM;
+  config.pin_d2       = Y4_GPIO_NUM;
+  config.pin_d3       = Y5_GPIO_NUM;
+  config.pin_d4       = Y6_GPIO_NUM;
+  config.pin_d5       = Y7_GPIO_NUM;
+  config.pin_d6       = Y8_GPIO_NUM;
+  config.pin_d7       = Y9_GPIO_NUM;
+  config.pin_xclk     = XCLK_GPIO_NUM;
+  config.pin_pclk     = PCLK_GPIO_NUM;
+  config.pin_vsync    = VSYNC_GPIO_NUM;
+  config.pin_href     = HREF_GPIO_NUM;
+  config.pin_sscb_sda = SIOD_GPIO_NUM;
+  config.pin_sscb_scl = SIOC_GPIO_NUM;
+  config.pin_pwdn     = PWDN_GPIO_NUM;
+  config.pin_reset    = RESET_GPIO_NUM;
+  config.xclk_freq_hz = 20000000;
+  config.pixel_format = PIXFORMAT_JPEG;
+
+  // Resolusi ringan HQVGA (240x176) agar responsif di hotspot seluler
+  if (psramFound()) {
+    config.frame_size   = FRAMESIZE_HQVGA;
+    config.jpeg_quality = 26;
+    config.fb_count     = 2;
+    config.grab_mode    = CAMERA_GRAB_LATEST;
+  } else {
+    config.frame_size   = FRAMESIZE_HQVGA;
+    config.jpeg_quality = 28;
+    config.fb_count     = 1;
+  }
+
+  esp_err_t err = esp_camera_init(&config);
+  if (err != ESP_OK) {
+    Serial.printf("Inisialisasi kamera gagal: 0x%x\n", err);
+    return;
+  }
+
+  wifiMulti.addAP("POLSEK_TENGARAN", "Gojhalisutha");
+  wifiMulti.addAP("AKM_2", "12345678");
+  wifiMulti.addAP("BURJO CEMPAKA", "kurangtau");
+
+  Serial.println("Mencari WiFi...");
+  while (wifiMulti.run() != WL_CONNECTED) {
+    delay(500);
+    Serial.print(".");
+  }
+
+  WiFi.setSleep(false);
+  Serial.println("\nWiFi Terhubung! IP: " + WiFi.localIP().toString());
+
+  startCameraServer();
+  webSocket.begin();
+  webSocket.onEvent(eventWebSocket);
+
+#if AKTIFKAN_TELEGRAM
+  clientTCP.setInsecure();
+  bot.sendMessage(CHAT_ID, "Rover Aktif dan Siap Menerima Perintah!", "");
+#endif
+}
+
+// ================= LOOP UTAMA =================
+void loop() {
+  if (WiFi.status() == WL_CONNECTED) {
+    webSocket.loop();
+
+#if AKTIFKAN_TELEGRAM
+    if (millis() - waktuTerakhirCekTelegram >= intervalCekTelegram) {
+      cekPesanTelegramMasuk();
+      waktuTerakhirCekTelegram = millis();
+    }
+#endif
+  }
+}
+
+```
+
+---
+
+## 3. Prompt Revisi Jika Tetap Ingin Menggunakan Aplikasi React Google AI Studio
+
+Apabila Anda tetap ingin memakai kode aplikasi React/TypeScript dari `bus-balap.ai.studio`, salin dan tempelkan instruksi di bawah ini ke kolom chat **Google AI Studio** agar proyek tersebut otomatis diubah ke protokol hardware Anda:
+
+```text
+Revisi seluruh aplikasi BusCam Rover ini agar terhubung ke hardware ESP32-CAM sungguhan (hapus semua data simulasi/dummy) dengan spesifikasi berikut:
+
+1. Pengaturan Koneksi Ganda (Tersimpan di localStorage):
+   - Sediakan pilihan "Mode Tunnel (Internet)" dan "Mode Lokal (Hotspot)".
+   - Pada Mode Tunnel, sediakan 2 input terpisah: `TUNNEL_VIDEO` (awalan https://, tanpa port, akan ditambah `/stream`) dan `TUNNEL_WS` (awalan wss://, tanpa port).
+   - Pada Mode Lokal, sediakan 1 input `IP_ESP32` (default `192.168.221.206`), di mana video mengarah ke `http://<IP>/stream` dan WebSocket ke `ws://<IP>:81`.
+
+2. Video Stream MJPEG Tunggal:
+   - Tampilkan video menggunakan satu tag `<img src={streamUrl} />` saja (jangan gunakan `<video>` dan jangan membuat duplikat stream agar server ESP32-CAM tidak terkunci).
+   - Tambahkan auto-retry jika gambar gagal dimuat serta tombol "Muat Ulang Kamera".
+
+3. Kontrol Motor WebSocket (1 Karakter):
+   - Hubungkan ke WebSocket menggunakan native `new WebSocket(wsUrl)` dengan auto-reconnect setiap 2 detik.
+   - Kirim string teks tunggal (bukan JSON): `"F"` untuk Maju (W / Panah Atas), `"B"` untuk Mundur (S / Panah Bawah), `"L"` untuk Belok Kiri (A / Panah Kiri), `"R"` untuk Belok Kanan (D / Panah Kanan).
+   - Wajib mengirim `"S"` saat tombol dilepas (`onMouseUp`, `onMouseLeave`, `onTouchEnd`, `onKeyUp`) dan saat window kehilangan fokus (`blur`).
+   - Hapus kontrol slider kecepatan PWM karena driver motor L298N hanya memakai logika digital HIGH/LOW.
+
+```
+
+---
+
+## 4. Urutan Menjalankan Sistem
+
+1. **Upload Firmware:** Simpan `src/main.cpp`, pasang jumper `GPIO 0` ke `GND`, klik **Upload** di PlatformIO, lalu lepas jumper `GPIO 0` dan tekan tombol **RST** pada ESP32-CAM.
+2. **Nyalakan Tunnel di Terminal:** Jalankan `~/Documents/PlatformIO/mulai_tunnel.sh` di satu terminal dan biarkan tetap hidup (*minimize* saja).
+3. **Masukkan URL di Halaman Web:** Buka `LINK PUBLIK` (`[https://....trycloudflare.com/kontrol.html](https://....trycloudflare.com/kontrol.html)`), klik tombol **`⚙ Koneksi`** di pojok kanan atas, tempelkan alamat `TUNNEL_VIDEO` dan `TUNNEL_WS` dari terminal, lalu klik **Simpan & Sambungkan Ulang**.
+4. **Jalankan Nirkabel:** Pastikan hanya satu tab browser yang membuka kamera, lepas kabel USB/FTDI dari ESP32-CAM, dan nyalakan rover menggunakan baterai Li-Ion 7.4V melalui modul Step-Down 5V.

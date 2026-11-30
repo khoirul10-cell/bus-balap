@@ -1,0 +1,244 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ==================== PRIMITIVES & HELPERS ====================
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'ahmadkhoirulmuna136@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // ==================== VALIDATION BLUEPRINTS ====================
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+        'uid', 'email', 'displayName', 'callsign', 'role',
+        'canControlBus', 'preferredIp', 'lastActiveAt', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'uid', 'email', 'displayName', 'callsign', 'photoURL', 'role',
+        'canControlBus', 'preferredIp', 'lastActiveAt', 'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.uid)
+      && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+      && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+      && data.callsign is string && data.callsign.size() >= 1 && data.callsign.size() <= 24
+      && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 512))
+      && data.role in ['admin', 'operator', 'viewer']
+      && data.canControlBus is bool
+      && data.preferredIp is string && data.preferredIp.size() >= 1 && data.preferredIp.size() <= 64
+      && data.preferredIp.matches('^[a-zA-Z0-9.\\-]+$')
+      && data.lastActiveAt is timestamp
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminMarker(data) {
+      return data.keys().hasAll(['uid', 'grantedBy', 'createdAt'])
+      && data.keys().hasOnly(['uid', 'grantedBy', 'createdAt'])
+      && isValidId(data.uid)
+      && isValidId(data.grantedBy)
+      && data.createdAt is timestamp;
+    }
+
+    function isValidBusConfig(data) {
+      return data.keys().hasAll([
+        'busId', 'name', 'ipAddress', 'streamPort', 'wsPort',
+        'streamPath', 'notes', 'isActive', 'updatedBy', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'busId', 'name', 'ipAddress', 'streamPort', 'wsPort',
+        'streamPath', 'notes', 'isActive', 'updatedBy', 'createdAt', 'updatedAt'
+      ])
+      && data.busId is string && data.busId.size() >= 1 && data.busId.size() <= 64
+      && data.busId.matches('^[a-zA-Z0-9_\\-]+$')
+      && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+      && data.ipAddress is string && data.ipAddress.size() >= 1 && data.ipAddress.size() <= 64
+      && data.ipAddress.matches('^[a-zA-Z0-9.\\-]+$')
+      && data.streamPort is int && data.streamPort >= 1 && data.streamPort <= 65535
+      && data.wsPort is int && data.wsPort >= 1 && data.wsPort <= 65535
+      && data.streamPath is string && data.streamPath.size() >= 1 && data.streamPath.size() <= 64
+      && data.notes is string && data.notes.size() <= 300
+      && data.isActive is bool
+      && isValidId(data.updatedBy)
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidControlLog(data) {
+      return data.keys().hasAll([
+        'logId', 'userId', 'userName', 'busIp', 'eventType', 'detail', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'logId', 'userId', 'userName', 'busIp', 'eventType', 'detail', 'createdAt'
+      ])
+      && isValidId(data.logId)
+      && isValidId(data.userId)
+      && data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 80
+      && data.busIp is string && data.busIp.size() >= 1 && data.busIp.size() <= 64
+      && data.busIp.matches('^[a-zA-Z0-9.\\-]+$')
+      && data.eventType in ['connect', 'disconnect', 'emergency_stop', 'snapshot', 'config_update']
+      && data.detail is string && data.detail.size() >= 1 && data.detail.size() <= 200
+      && data.createdAt is timestamp;
+    }
+
+    function isValidAppRelease(data) {
+      return data.keys().hasAll([
+        'platform', 'versionName', 'versionCode', 'apkUrl',
+        'releaseNotes', 'updatedBy', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'platform', 'versionName', 'versionCode', 'apkUrl',
+        'releaseNotes', 'updatedBy', 'createdAt', 'updatedAt'
+      ])
+      && data.platform in ['android']
+      && data.versionName is string && data.versionName.size() >= 1 && data.versionName.size() <= 24
+      && data.versionName.matches('^[a-zA-Z0-9._\\-]+$')
+      && data.versionCode is int && data.versionCode >= 1 && data.versionCode <= 999999
+      && data.apkUrl is string && data.apkUrl.size() <= 512
+      && (data.apkUrl == '' || data.apkUrl.matches('^https://.*'))
+      && data.releaseNotes is string && data.releaseNotes.size() <= 300
+      && isValidId(data.updatedBy)
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    // ==================== COLLECTION RULES ====================
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isVerified() && isValidId(userId) && isValidUserProfile(incoming())
+        && incoming().uid == userId
+        && incoming().email == request.auth.token.email
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().lastActiveAt == request.time
+        && (
+          (isAdmin() && incoming().uid == request.auth.uid) ||
+          (
+            isOwner(userId)
+            && incoming().role == 'operator'
+            && incoming().canControlBus == true
+          )
+        );
+
+      allow update: if isVerified() && isValidId(userId) && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'callsign', 'photoURL', 'preferredIp',
+              'role', 'canControlBus', 'lastActiveAt', 'updatedAt'
+            ])
+          ) ||
+          (
+            isOwner(userId) &&
+            incoming().role == existing().role &&
+            incoming().canControlBus == existing().canControlBus &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'callsign', 'photoURL', 'preferredIp',
+              'lastActiveAt', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    match /admins/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(userId) && isValidAdminMarker(incoming())
+        && incoming().uid == userId
+        && incoming().grantedBy == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    match /busConfigs/{busId} {
+      allow get: if isSignedIn() && isValidId(busId);
+      allow list: if isSignedIn() && (existing().isActive == true || isAdmin());
+      allow create: if isAdmin() && isValidId(busId) && isValidBusConfig(incoming())
+        && incoming().busId == busId
+        && incoming().updatedBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(busId) && isValidBusConfig(incoming())
+        && incoming().busId == existing().busId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'ipAddress', 'streamPort', 'wsPort', 'streamPath',
+          'notes', 'isActive', 'updatedBy', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(busId);
+    }
+
+    match /controlLogs/{logId} {
+      allow get: if isSignedIn() && isValidId(logId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isVerified() && isValidId(logId) && isValidControlLog(incoming())
+        && incoming().logId == logId
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(logId);
+    }
+
+    match /appReleases/{platform} {
+      allow get: if isValidId(platform);
+      allow list: if isAdmin() || existing().platform == 'android';
+      allow create: if isAdmin() && isValidId(platform) && isValidAppRelease(incoming())
+        && incoming().platform == platform
+        && incoming().updatedBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(platform) && isValidAppRelease(incoming())
+        && incoming().platform == existing().platform
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'versionName', 'versionCode', 'apkUrl', 'releaseNotes', 'updatedBy', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(platform);
+    }
+  }
+}

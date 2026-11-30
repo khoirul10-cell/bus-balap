@@ -1,0 +1,6 @@
+{
+  "name": "BusCam Rover — Kontrol Miniatur Bus ESP32-CAM",
+  "description": "Dashboard teleoperasi web & mobile untuk streaming kamera ESP32-CAM real-time, kendali motor jarak jauh, login Google, profil pengguna Firestore real-time, dan panel admin.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

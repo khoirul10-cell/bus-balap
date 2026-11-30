@@ -1,0 +1,101 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-display: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+    /* Light Mode — Swiss Monochrome Editorial */
+    --bg-canvas: #FAFAFA;
+    --bg-canvas-nav: rgba(250, 250, 250, 0.85);
+    --bg-surface: #FFFFFF;
+    --bg-surface-hover: #F4F4F5;
+    --border-hairline: #E4E4E7;
+    --border-strong: #D4D4D8;
+    --text-primary: #09090B;
+    --text-secondary: #52525B;
+    --text-muted: #71717A;
+    --btn-primary-bg: #09090B;
+    --btn-primary-text: #FAFAFA;
+    --btn-primary-hover: #27272A;
+    --btn-secondary-bg: #F4F4F5;
+    --btn-secondary-border: #E4E4E7;
+    --btn-secondary-text: #09090B;
+    --status-ready-text: #059669;
+    --status-ready-bg: rgba(16, 185, 129, 0.1);
+    --status-warn-text: #D97706;
+    --status-warn-bg: rgba(245, 158, 11, 0.12);
+    --status-danger-text: #DC2626;
+    --status-danger-bg: rgba(239, 68, 68, 0.1);
+    --grid-line: rgba(9, 9, 11, 0.04);
+  }
+
+  .dark {
+    /* Dark Mode — ArtCraft Monochrome Obsidian */
+    --bg-canvas: #09090B;
+    --bg-canvas-nav: rgba(9, 9, 11, 0.85);
+    --bg-surface: #111114;
+    --bg-surface-hover: #18181C;
+    --border-hairline: #222226;
+    --border-strong: #323238;
+    --text-primary: #FAFAFA;
+    --text-secondary: #A1A1AA;
+    --text-muted: #71717A;
+    --btn-primary-bg: #FAFAFA;
+    --btn-primary-text: #09090B;
+    --btn-primary-hover: #E4E4E7;
+    --btn-secondary-bg: #141417;
+    --btn-secondary-border: #27272A;
+    --btn-secondary-text: #FAFAFA;
+    --status-ready-text: #10B981;
+    --status-ready-bg: #10B9811A;
+    --status-warn-text: #F59E0B;
+    --status-warn-bg: #F59E0B1A;
+    --status-danger-text: #EF4444;
+    --status-danger-bg: rgba(239, 68, 68, 0.12);
+    --grid-line: rgba(255, 255, 255, 0.03);
+  }
+
+  html {
+    font-family: var(--font-sans);
+    color-scheme: light dark;
+  }
+
+  .font-display {
+    font-family: var(--font-display);
+    letter-spacing: -0.03em;
+  }
+
+  .font-mono {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.bg-precision-grid {
+  background-image:
+    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+.dpad-btn {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

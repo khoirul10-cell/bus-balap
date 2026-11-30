@@ -1,0 +1,49 @@
+name: Build BusCam Rover Android APK
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - 'android-app/**'
+      - 'package.json'
+      - '.github/workflows/build-android-apk.yml'
+  workflow_dispatch:
+    inputs:
+      web_url:
+        description: 'Cloud Web App URL for the Android shell'
+        required: false
+        default: 'https://ais-pre-imjsam6kxjxld7gfc3xnhg-878863668099.asia-east1.run.app/'
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build Android APK
+        working-directory: android-app
+        run: |
+          WEB_URL="${{ github.event.inputs.web_url || vars.BUSCAM_WEB_URL || 'https://ais-pre-imjsam6kxjxld7gfc3xnhg-878863668099.asia-east1.run.app/' }}"
+          VERSION_NAME=$(node -p "require('../package.json').version === '0.0.0' ? '1.0.0' : require('../package.json').version")
+          gradle assembleRelease \
+            -PBUSCAM_WEB_URL="$WEB_URL" \
+            -PBUSCAM_VERSION_NAME="$VERSION_NAME" \
+            -PBUSCAM_VERSION_CODE="${{ github.run_number }}"
+
+      - name: Upload BusCamRover APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: BusCamRover-APK
+          path: android-app/app/build/outputs/apk/release/*.apk

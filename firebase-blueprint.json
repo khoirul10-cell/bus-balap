@@ -1,0 +1,309 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Real-time operator or admin user profile stored in Firestore.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified Google account email address.",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Operator display name.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "callsign": {
+          "type": "string",
+          "description": "Short operator callsign shown in control logs.",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "Avatar URL from Google account.",
+          "maxLength": 512
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "operator", "viewer"],
+          "description": "Access role controlling admin panel and bus teleoperation."
+        },
+        "canControlBus": {
+          "type": "boolean",
+          "description": "Whether the operator is permitted to send motor commands."
+        },
+        "preferredIp": {
+          "type": "string",
+          "description": "Operator's saved ESP32-CAM IPv4 address or hostname.",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9.\\-]+$"
+        },
+        "lastActiveAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the user's most recent activity."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was first created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was last updated."
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "callsign",
+        "role",
+        "canControlBus",
+        "preferredIp",
+        "lastActiveAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Marker document granting admin privileges to a UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "grantedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "grantedBy", "createdAt"]
+    },
+    "BusConfig": {
+      "title": "BusConfig",
+      "description": "Global miniature bus ESP32-CAM fleet configuration managed by admins.",
+      "type": "object",
+      "properties": {
+        "busId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "ipAddress": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9.\\-]+$"
+        },
+        "streamPort": {
+          "type": "integer",
+          "description": "HTTP MJPEG port (default 80)."
+        },
+        "wsPort": {
+          "type": "integer",
+          "description": "WebSocket motor control port (default 81)."
+        },
+        "streamPath": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "busId",
+        "name",
+        "ipAddress",
+        "streamPort",
+        "wsPort",
+        "streamPath",
+        "notes",
+        "isActive",
+        "updatedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ControlLog": {
+      "title": "ControlLog",
+      "description": "Immutable teleoperation session and event audit entry.",
+      "type": "object",
+      "properties": {
+        "logId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "busIp": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9.\\-]+$"
+        },
+        "eventType": {
+          "type": "string",
+          "enum": ["connect", "disconnect", "emergency_stop", "snapshot", "config_update"]
+        },
+        "detail": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "logId",
+        "userId",
+        "userName",
+        "busIp",
+        "eventType",
+        "detail",
+        "createdAt"
+      ]
+    },
+    "AppRelease": {
+      "title": "AppRelease",
+      "description": "Published mobile APK release metadata synchronized across web and Android clients.",
+      "type": "object",
+      "properties": {
+        "platform": {
+          "type": "string",
+          "enum": ["android"],
+          "description": "Target mobile platform identifier."
+        },
+        "versionName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24,
+          "pattern": "^[a-zA-Z0-9._\\-]+$"
+        },
+        "versionCode": {
+          "type": "integer",
+          "description": "Monotonic Android versionCode."
+        },
+        "apkUrl": {
+          "type": "string",
+          "maxLength": 512,
+          "description": "Optional public HTTPS download link for compiled .apk file."
+        },
+        "releaseNotes": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "platform",
+        "versionName",
+        "versionCode",
+        "apkUrl",
+        "releaseNotes",
+        "updatedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profile documents containing operator metadata and PII (email), strictly accessible by owner or admin."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminMarker" },
+      "description": "Admin privilege markers managed by existing or bootstrapped admins."
+    },
+    "/busConfigs/{busId}": {
+      "schema": { "$ref": "#/entities/BusConfig" },
+      "description": "Shared miniature bus ESP32-CAM fleet settings readable by authenticated operators and writable only by admins."
+    },
+    "/controlLogs/{logId}": {
+      "schema": { "$ref": "#/entities/ControlLog" },
+      "description": "Immutable teleoperation event logs readable by the owning operator or admin."
+    },
+    "/appReleases/{platform}": {
+      "schema": { "$ref": "#/entities/AppRelease" },
+      "description": "Public mobile APK release metadata writable only by verified admins."
+    }
+  }
+}
